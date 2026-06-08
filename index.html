@@ -1,0 +1,946 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>KBBI Ultimate Hangman - Total White Edition</title>
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+        
+        /* SEMUA PUTIH BERSIH */
+        body {
+            margin: 0;
+            padding: 0;
+            background-color: #ffffff;
+            color: #1f2328;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            width: 100vw;
+            height: 100vh;
+            overflow: hidden;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        /* CONTAINER UTAMA GAMEPLAY - SERBA PUTIH */
+        .game-wrapper {
+            position: relative;
+            width: 100vw;
+            height: 100vh;
+            background: #ffffff;
+            display: flex;
+            flex-direction: row;
+            padding: 15px;
+            gap: 15px;
+        }
+
+        /* AREA KIRI: CORE GAMEPLAY HANGMAN */
+        .play-zone {
+            flex: 1;
+            background: #f6f8fa;
+            border: 1px solid #d0d7de;
+            border-radius: 12px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: space-between;
+            padding: 20px;
+        }
+
+        .game-title-bar {
+            text-align: center;
+        }
+        .game-title-bar h1 {
+            margin: 0;
+            font-size: 24px;
+            color: #0969da;
+            letter-spacing: 0.5px;
+        }
+        .game-title-bar p {
+            margin: 4px 0 0 0;
+            font-size: 12px;
+            color: #57606a;
+        }
+
+        /* CONTROLLER DIFFICULTY */
+        .mode-container {
+            display: flex;
+            gap: 8px;
+        }
+        .btn-mode {
+            padding: 8px 16px;
+            font-size: 11px;
+            font-weight: bold;
+            border: 1px solid #d0d7de;
+            border-radius: 6px;
+            cursor: pointer;
+            color: #57606a;
+            background: #ffffff;
+            text-transform: uppercase;
+        }
+        .btn-mode.active-normal { background: #1f883d; color: white; border-color: #1f883d; }
+        .btn-mode.active-hard { background: #9a6700; color: white; border-color: #9a6700; }
+        .btn-mode.active-hell { background: #cf222e; color: white; border-color: #cf222e; }
+
+        /* KANVAS UNTUK SKETSA */
+        #hangmanCanvas {
+            background: #ffffff;
+            border: 1px solid #d0d7de;
+            border-radius: 8px;
+        }
+
+        /* DISPLAY STRIP KATA */
+        .word-strip {
+            display: flex;
+            gap: 8px;
+            justify-content: center;
+            flex-wrap: wrap;
+        }
+        .letter-box {
+            width: 30px;
+            height: 38px;
+            border-bottom: 3px solid #afb8c1;
+            font-size: 24px;
+            font-weight: bold;
+            text-align: center;
+            text-transform: uppercase;
+            color: #24292f;
+            line-height: 38px;
+        }
+        .letter-box.found {
+            border-bottom-color: #0969da;
+            color: #0969da;
+        }
+
+        .definition-box {
+            background: rgba(9, 105, 218, 0.06);
+            border-left: 4px solid #0969da;
+            padding: 10px 15px;
+            border-radius: 0 6px 6px 0;
+            font-size: 13px;
+            color: #24292f;
+            max-width: 600px;
+            text-align: center;
+        }
+
+        .hud-status {
+            display: flex;
+            gap: 40px;
+            font-size: 13px;
+            color: #57606a;
+        }
+        .hud-status b { color: #24292f; }
+
+        /* VIRTUAL KEYBOARD - MINIMALIS PUTIH */
+        .keyboard-grid {
+            display: grid;
+            grid-template-columns: repeat(10, 1fr);
+            gap: 6px;
+            width: 100%;
+            max-width: 600px;
+        }
+        .btn-letter {
+            background: #ffffff;
+            color: #24292f;
+            border: 1px solid #d0d7de;
+            padding: 10px 0;
+            font-size: 13px;
+            font-weight: bold;
+            border-radius: 6px;
+            cursor: pointer;
+            text-transform: uppercase;
+        }
+        .btn-letter:hover:not(:disabled) { background: #f3f4f6; }
+        .btn-letter:disabled { opacity: 0.2; cursor: not-allowed; }
+        .btn-letter.hit { background: #1f883d !important; color: white; border-color: #1f883d; }
+        .btn-letter.miss { background: #cf222e !important; color: white; border-color: #cf222e; }
+
+        /* AREA KANAN: SIDEBAR MONITORING PENEMUAN GAME */
+        .sidebar-monitor {
+            width: 300px;
+            background: #ffffff;
+            border: 1px solid #d0d7de;
+            border-radius: 12px;
+            padding: 15px;
+            display: flex;
+            flex-direction: column;
+        }
+        .sidebar-title {
+            font-size: 13px;
+            font-weight: bold;
+            color: #24292f;
+            display: flex;
+            justify-content: space-between;
+            border-bottom: 1px solid #d0d7de;
+            padding-bottom: 10px;
+            margin-bottom: 12px;
+        }
+        .btn-open-index {
+            background: #0969da;
+            color: white;
+            border: none;
+            padding: 10px;
+            font-size: 11px;
+            font-weight: bold;
+            border-radius: 6px;
+            cursor: pointer;
+            width: 100%;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            margin-bottom: 12px;
+        }
+        .btn-open-index:hover { background: #0c57b8; }
+
+        .sidebar-scroll-list {
+            flex: 1;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+        .recent-card {
+            background: #f6f8fa;
+            border: 1px solid #d0d7de;
+            padding: 8px 10px;
+            border-radius: 6px;
+            font-size: 12px;
+        }
+        .recent-card .word-txt { font-weight: bold; color: #0969da; text-transform: uppercase;}
+        .recent-card .def-txt { color: #57606a; font-size: 11px; margin-top: 2px;}
+
+        /* END SESSION OVERLAY */
+        .game-over-screen {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(255, 255, 255, 0.95);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            border-radius: 12px;
+            z-index: 100;
+            gap: 15px;
+        }
+        .result-msg { font-size: 28px; font-weight: 900; }
+        .result-msg.win { color: #1f883d; }
+        .result-msg.lose { color: #cf222e; }
+        .btn-restart {
+            background: #24292f; color: #ffffff; padding: 10px 24px;
+            font-weight: bold; border: none; border-radius: 6px; cursor: pointer;
+        }
+
+        /* =========================================================================
+           CSS OVERLAY INDEX FULL SCREEN PUTIH BERSIH - TANPA SCROLL
+           ========================================================================= */
+        .fullscreen-white-overlay {
+            position: fixed;
+            top: 0; left: 0;
+            width: 100vw; height: 100vh;
+            background-color: #ffffff;
+            color: #1f2328;
+            z-index: 99999;
+            padding: 20px 30px;
+            display: flex;
+            flex-direction: column;
+        }
+        .index-top-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 2px solid #d0d7de;
+            padding-bottom: 12px;
+            margin-bottom: 15px;
+        }
+        .index-top-bar h2 { margin: 0; font-size: 22px; font-weight: 800; color: #24292f; }
+        .tab-navigation { display: flex; gap: 8px; }
+        .btn-tab {
+            background: #f6f8fa; color: #57606a; border: 1px solid #d0d7de;
+            padding: 6px 14px; border-radius: 6px; font-size: 12px; font-weight: bold; cursor: pointer;
+        }
+        .btn-tab.active { background: #24292f; color: #ffffff; border-color: #24292f; }
+        .btn-close-overlay {
+            background: #cf222e; color: white; border: none; padding: 8px 18px;
+            font-weight: bold; font-size: 12px; border-radius: 6px; cursor: pointer;
+        }
+
+        /* GRID SYSTEM 5 KOLOM X 20 BARIS */
+        .index-grid-layout {
+            flex: 1;
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            grid-template-rows: repeat(20, 1fr);
+            gap: 5px;
+            overflow: hidden;
+            padding-bottom: 5px;
+        }
+
+        /* CARD KATA */
+        .card-word {
+            border: 1px solid #d0d7de;
+            border-radius: 4px;
+            padding: 4px 8px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            line-height: 1.2;
+        }
+        
+        /* JIKA KATA MASIH TERKUNCI (TEMA PUTIH MINIMALIS) */
+        .card-word.locked {
+            background: #eaeef2; /* Disensor abu-abu padat */
+            border-color: #d0d7de;
+        }
+        .card-word.locked .label-title {
+            color: #bae1ff;
+            background: #65717c; /* Blok sensor teks */
+            border-radius: 3px;
+            width: fit-content;
+            padding: 0 10px;
+            font-size: 11px;
+            user-select: none;
+        }
+        .card-word.locked .label-meaning {
+            color: #57606a;
+            font-size: 9px;
+            font-weight: bold;
+        }
+
+        /* JIKA KATA SUDAH TERBUKA */
+        .card-word.unlocked {
+            background: #dafbe1; /* Hijau Sukses Mulus */
+            border-color: #6fdd8b;
+        }
+        .card-word.unlocked .label-title {
+            font-weight: 800;
+            color: #1a7f37;
+            text-transform: uppercase;
+            font-size: 11px;
+        }
+        .card-word.unlocked .label-meaning {
+            color: #24292f;
+            font-size: 9px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- GAMEPLAY AREA (TOTAL FULL WHITE SCREEN) -->
+    <div class="game-wrapper">
+        
+        <!-- AREA KIRI: KANVAS & KEYBOARD UTAMA -->
+        <div class="play-zone">
+            <div class="game-title-bar">
+                <h1>🔍 KBBI MASTER HANGMAN</h1>
+                <p>Buka dan kumpulkan semua 300 kosakata tersembunyi dari Kamus Besar Bahasa Indonesia</p>
+            </div>
+
+            <div class="mode-container">
+                <button id="mode-normal" class="btn-mode active-normal" onclick="changeLevelMode('normal')">NORMAL MODE</button>
+                <button id="mode-hard" class="btn-mode" onclick="changeLevelMode('hard')">HARD MODE</button>
+                <button id="mode-hell" class="btn-mode" onclick="changeLevelMode('hell')">HELL MODE</button>
+            </div>
+
+            <canvas id="hangmanCanvas" width="220" height="170"></canvas>
+            <div id="wordStripContainer" class="word-strip"></div>
+            <div id="defBox" class="definition-box">Memuat petunjuk kamus...</div>
+
+            <div class="hud-status">
+                <span>Nyawa: <sub id="lifeIndicator" style="font-size:14px; color:#cf222e; font-weight:bold;">6</sub> / 6</span>
+                <span>Skor Sesi: <b id="scoreIndicator">0</b></span>
+            </div>
+
+            <div id="keyboardBox" class="keyboard-grid"></div>
+
+            <!-- OVERLAY AKHIR PERMAINAN -->
+            <div id="sessionEndOverlay" class="game-over-screen" style="display: none;">
+                <div id="overlayStatusTitle" class="result-msg">KAMU MENANG!</div>
+                <div style="color: #57606a; font-size: 13px;">Kata Kunci: <b id="revealWordSpan" style="color:#24292f; text-transform:uppercase;">...</b></div>
+                <button class="btn-restart" onclick="initiateNewRound()">LANJUTKAN</button>
+            </div>
+        </div>
+
+        <!-- AREA KANAN: SIDEBAR RECENT DISCOVERY -->
+        <div class="sidebar-monitor">
+            <div class="sidebar-title">
+                <span>📔 DISCOVERY LOG</span>
+                <span id="discoveryBadge" style="color:#1f883d;">0 / 300</span>
+            </div>
+            <button class="btn-open-index" onclick="showFullscreenOverlayIndex()">📋 BUKA INDEX (FULLSCREEN)</button>
+            <div id="recentDiscoveryList" class="sidebar-scroll-list">
+                <div style="text-align:center; color:#afb8c1; font-size:12px; margin-top:30px; font-style:italic;">Belum ada kata terbongkar.</div>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- OVERLAY INDEX FULLSCREEN PUTIH BERSIH -->
+    <div id="fullscreenIndexOverlay" class="fullscreen-white-overlay" style="display: none;">
+        <div class="index-top-bar">
+            <div>
+                <h2>📋 Kamus Koleksi Kata KBBI (300 Total Kata)</h2>
+                <span style="font-size:12px; color:#57606a;">Kata tersembunyi disensor abu-abu sampai kamu sukses menebaknya di game.</span>
+            </div>
+            <div class="tab-navigation">
+                <button id="tab-normal" class="btn-tab active" onclick="loadGridCategory('normal')">NORMAL (100)</button>
+                <button id="tab-hard" class="btn-tab" onclick="loadGridCategory('hard')">HARD (100)</button>
+                <button id="tab-hell" class="btn-tab" onclick="loadGridCategory('hell')">HELL (100)</button>
+            </div>
+            <button class="btn-close-overlay" onclick="hideFullscreenOverlayIndex()">KEMBALI KE GAME [X]</button>
+        </div>
+
+        <!-- Grid Utama Pengunci Otomatis (5 x 20) -->
+        <div id="indexGridContainer" class="index-grid-layout"></div>
+    </div>
+
+    <script>
+        // DATA DICTIONARY 300 KATA UTUH (NORMAL, HARD, HELL)
+        const MASTER_DICTIONARY = {
+            normal: [
+                { w: "kucing", m: "Binatang menyusui, kecil, berkaki empat, biasa dipelihara orang." },
+                { w: "rumah", m: "Bangunan untuk tempat tinggal suatu keluarga." },
+                { w: "sekolah", m: "Bangunan atau lembaga untuk belajar dan mengajar." },
+                { w: "buku", m: "Lembar kertas yang dijilid, berisi tulisan atau kosong." },
+                { w: "makan", m: "Memasukkan bahan makanan ke dalam mulut serta mengunyahnya." },
+                { w: "minum", m: "Memasukkan air atau benda cair ke dalam mulut dan menelannya." },
+                { w: "pohon", m: "Tumbuhan yang berbatang keras dan besar." },
+                { w: "tidur", m: "Mengistirarahkan badan dan kesadarannya." },
+                { w: "jalan", m: "Prasarana transportasi darat yang meliputi seluruh bagian area." },
+                { w: "mobil", m: "Kendaraan darat yang digerakkan oleh tenaga mesin, beroda empat." },
+                { w: "sepeda", m: "Kendaraan beroda dua atau tiga, mempunyai setang dan pedal." },
+                { w: "pasar", m: "Tempat orang berjual beli; pekan." },
+                { w: "baju", m: "Pakaian penutup badan bagian atas." },
+                { w: "celana", m: "Pakaian penutup badan bagian bawah dari pinggang ke bawah." },
+                { w: "sendok", m: "Alat untuk menyuap makanan, berlekuk di ujungnya." },
+                { w: "piring", m: "Wadah berbentuk bundar pipih untuk tempat makan." },
+                { w: "gelas", m: "Wadah tempat minum terbuat dari kaca atau plastik." },
+                { w: "meja", m: "Perabot rumah mempunyai berkaki dan berpermukaan datar." },
+                { w: "kursi", m: "Tempat duduk yang berkaki dan mempunyai sandaran." },
+                { w: "lampu", m: "Alat untuk menerangi; pelita." },
+                { w: "pintu", m: "Tempat untuk masuk dan keluar ruangan." },
+                { w: "jendela", m: "Lubang angin pada dinding rumah untuk sirkulasi cahaya." },
+                { w: "dinding", m: "Penutup sisi ruangan terbuat dari batu bata atau kayu." },
+                { w: "atap", m: "Penutup bagian atas suatu bangunan." },
+                { w: "lantai", m: "Bagian bawah ruangan tempat berpijak." },
+                { w: "mandi", m: "Membersihkan badan dengan air dan sabun." },
+                { w: "handuk", m: "Kain penyejat untuk mengeringkan badan setelah mandi." },
+                { w: "sabun", m: "Bahan pembersih tubuh yang berbusa saat dicampur air." },
+                { w: "kasur", m: "Alas tidur yang empuk berisi kapuk atau busa." },
+                { w: "bantal", m: "Alas kepala saat tidur terbuat dari bahan empuk." },
+                { w: "guling", m: "Bantal bulat panjang untuk didekap saat tidur." },
+                { w: "selimut", m: "Kain penutup tubuh saat tidur agar hangat." },
+                { w: "sepatu", m: "Alas kaki terbuat dari kulit atau kain, menutup seluruh kaki." },
+                { w: "sandal", m: "Alas kaki yang bertali tanpa penutup atas." },
+                { w: "topi", m: "Penutup kepala untuk melindungi diri dari panas." },
+                { w: "tas", m: "Wadah berbentuk kantong untuk membawa barang." },
+                { w: "jam", m: "Alat pengukur waktu yang berjarum atau digital." },
+                { w: "uang", m: "Alat tukar yang sah dikeluarkan oleh pemerintah." },
+                { w: "kertas", m: "Bahan tipis hasil kompresi serat hasil bubur kayu pulp." },
+                { w: "pena", m: "Alat tulis yang ujungnya runcing menggunakan tinta." },
+                { w: "pensil", m: "Alat tulis berupa batang kayu berisi arang keras graphite." },
+                { w: "kamus", m: "Buku acuan yang memuat kosakata bahasa beserta artinya." },
+                { w: "papan", m: "Kayu yang tipis dan lebar rata datar." },
+                { w: "kapur", m: "Bahan putih lunak menulis di papan tulis hitam." },
+                { w: "guru", m: "Orang yang pekerjaannya mengajar mendidik di sekolah." },
+                { w: "murid", m: "Orang yang sedang belajar menuntut ilmu sekolah." },
+                { w: "teman", m: "Kawan atau sahabat akrab dalam beraktivitas harian." },
+                { w: "kerja", m: "Melakukan kegiatan rutin untuk mencari nafkah hidup." },
+                { w: "kantor", m: "Balai tempat mengurus pekerjaan urusan administrasi." },
+                { w: "dompet", m: "Tas saku kecil untuk menyimpan uang kartu identitas." },
+                { w: "kunci", m: "Alat logam membuka gembok selot penutup pintu." },
+                { w: "tangga", m: "Alat memanjat terbuat susunan pijakan kayu besi." },
+                { w: "ember", m: "Tempat air berbentuk silinder terbuka gagang atas." },
+                { w: "gayung", m: "Alat menciduk air bak wadah kamar mandi." },
+                { w: "cermin", m: "Kaca bening memperlihatkan bayangan benda di depannya." },
+                { w: "sisir", m: "Alat bergerigi merapikan susunan rambut kepala." },
+                { w: "bedak", m: "Bahan halus kosmetik kecantikan poles muka." },
+                { w: "dapur", m: "Ruangan rumah khusus tempat memasak mengolah makanan." },
+                { w: "wajan", m: "Alat memasak berbentuk cekung penggorengan dapur." },
+                { w: "panci", m: "Wadah masak logam bertelinga khusus merebus air." },
+                { w: "pisau", m: "Alat pemotong berbilah besi tajam berhulu gagang." },
+                { w: "garpu", m: "Alat makan bergerigi tusuk ujungnya penemani sendok." },
+                { w: "garam", m: "Bumbu dapur berasa asin kristal olahan air laut." },
+                { w: "gula", m: "Bahan pemanis rasa makanan minuman olahan tebu." },
+                { w: "kopi", m: "Minuman hitam kafein sangrai bubuk biji kopi." },
+                { w: "teh", m: "Minuman seduh aroma pucuk daun teh kering." },
+                { w: "nasi", m: "Bahan makanan pokok karbohidrat beras rebus kukus." },
+                { w: "roti", m: "Makanan adonan tepung terigu ragi panggang oven." },
+                { w: "susu", m: "Cairan bergizi putih perasan kelenjar mamalia sapi." },
+                { w: "telur", m: "Benda bercangkang calon embrio unggas ayam bebek." },
+                { w: "daging", m: "Bagian lunak hewan konsumsi terbungkus kulit ari." },
+                { w: "ikan", m: "Binatang berdarah dingin berinsang hidup dalam air." },
+                { w: "sayur", m: "Daun tanaman pangan dimasak lauk pauk makan." },
+                { w: "buah", m: "Bagian tumbuhan asal bunga berkembang manis berbiji." },
+                { w: "jeruk", m: "Buah bulat rasa asam manis kulit jingga." },
+                { w: "pisang", m: "Buah lonjong melengkung sisir warna kuning matang." },
+                { w: "mangga", m: "Buah lonjong aromatik manis daging kuning matang." },
+                { w: "tomat", m: "Buah sayur bulat lunak kemerahan kaya vitamin." },
+                { w: "cabai", m: "Buah kecil pemberi rasa pedas masakan kuliner." },
+                { w: "bawang", m: "Tanaman umbi lapis penyedap utama masakan nusantara." },
+                { w: "minyak", m: "Cairan licin nabati hewani sarana menggoreng dapur." },
+                { w: "air", m: "Zat cair jernih hidrasi utama kehidupan alam." },
+                { w: "api", m: "Reaksi pembakaran menghasilkan zat panas cahaya membara." },
+                { w: "tanah", m: "Lapisan permukaan bumi tempat berpijak akar pohon." },
+                { w: "batu", m: "Benda alam padat keras paduan mineral bumi." },
+                { w: "pasir", m: "Butiran pecahan batuan halus pesisir sungai darat." },
+                { w: "langit", m: "Atmosfer luar angkasa terlihat biru siang hari." },
+                { w: "awan", m: "Kumpulan uap air mengambang bebas di atmosfer." },
+                { w: "hujan", m: "Presipitasi jatuhnya titik air dari awan langit." },
+                { w: "angin", m: "Aliran udara bergerak akibat variasi tekanan suhu." },
+                { w: "panas", m: "Kondisi termal suhu tinggi membakar menyengat kulit." },
+                { w: "dingin", m: "Kondisi termal suhu rendah beku sejuk adem." },
+                { w: "bersih", m: "Kondisi higienis bebas noda sampah kotoran kuman." },
+                { w: "kotor", m: "Kondisi tercemar debu sampah limbah zat asing." },
+                { w: "sehat", m: "Kondisi bugar organ tubuh berfungsi baik normal." },
+                { w: "sakit", m: "Kondisi malfungsi tubuh terserang virus kuman medis." },
+                { w: "pintar", m: "Cerdas tanggap menguasai berbagai bidang keilmuan akademis." },
+                { w: "bodoh", m: "Lambat memahami pengetahuan sulit mencerna info logika." },
+                { w: "kamarmandi", m: "Ruangan khusus membersihkan diri mandi buang air." },
+                { w: "televisi", m: "Media elektronik penayang gambar suara info hiburan." }
+            ],
+            hard: [
+                { w: "aksara", m: "Sistem grafik penulisan lambang bahasa tutur verbal." },
+                { w: "bahari", m: "Segala urusan kemaritiman kelautan ekosistem perairan murni." },
+                { w: "cakrawala", m: "Garis batas pandang langit horizontal permukaan bumi laut." },
+                { w: "dilema", m: "Situasi pelik keharusan memilih dua keputusan berat." },
+                { w: "edukasi", m: "Tindakan sistematis mendidik mengubah perilaku watak manusia." },
+                { w: "filsafat", m: "Kajian radikal akal budi mencari hakikat keberadaan." },
+                { w: "gontai", m: "Gaya berjalan lambat lemah lunglai letih lesu." },
+                { w: "hibrida", m: "Hasil perkawinan silang varietas organisme gen berbeda." },
+                { w: "inovasi", m: "Gagasan terobosan baru menyempurnakan sistem metode lama." },
+                { w: "justifikasi", m: "Alasan kuat pembuktian pembenaran keputusan argumen teoritis." },
+                { w: "kontradiksi", m: "Kondisi pertentangan mutlak dua pernyataan klaim fakta." },
+                { w: "lestari", m: "Kekal abadi terjaga keaslian lingkungan alam fauna." },
+                { w: "metafora", m: "Gaya bahasa kiasan perbandingan analogi tidak langsung." },
+                { w: "nostalgia", m: "Kenangan manis memori romantis masa lalu lampau." },
+                { w: "orientasi", m: "Adaptasi peninjauan arah dasar penyesuaian pandangan baru." },
+                { w: "paradoks", m: "Pernyataan membingungkan bertentangan padahal mengandung nilai benar." },
+                { w: "retorika", m: "Seni kefasihan berbicara memikat meyakinkan pendengar publik." },
+                { w: "statis", m: "Kondisi diam ajek tidak berubah bergerak stagnan." },
+                { w: "transparansi", m: "Keterbukaan sistem informasi akuntabel tanpa manipulasi rahasia." },
+                { w: "utopia", m: "Khayalan peradaban masyarakat sempurna impian mustahil terwujud." },
+                { w: "validasi", m: "Pengujian pembuktian kesahihan data kesesuaian fakta hukum." },
+                { w: "wahana", m: "Sarana alat transportasi wadah penyalur aktivitas kreasi." },
+                { w: "yurisdiksi", m: "Batas area kekuasaan hukum formal otoritas pengadilan." },
+                { w: "zenit", m: "Titik puncak khayal langit vertikal lurus pengamat." },
+                { w: "ambigu", m: "Kandungan makna ganda membingungkan tidak pasti tujuannya." },
+                { w: "birokrasi", m: "Tata kelola administrasi pemerintahan berjenjang kaku baku." },
+                { w: "dedikasi", m: "Pengorbanan pengabdian jiwa raga demi cita mulia." },
+                { w: "empati", m: "Kemampuan mental mendalam ikut merasakan kesedihan sesama." },
+                { w: "fluktuasi", m: "Gejala ketidakstabilan grafik nilai harga naik turun." },
+                { w: "globalisasi", m: "Proses integrasi peradaban dunia menembus batas negara." },
+                { w: "harmoni", m: "Keselarasan perpaduan unsur seni kehidupan bermasyarakat majemuk." },
+                { w: "implementasi", m: "Penerapan riil lapangan rancangan teori regulasi hukum." },
+                { w: "kolektif", m: "Kesepakatan gabungan bersama tim kelompok organisasi terpadu." },
+                { w: "loyalitas", m: "Kesetiaan keteguhan kepatuhan penuh tanpa pamrih pribadi." },
+                { w: "manifestasi", m: "Bentuk visual perwujudan nyata ide batin abstrak." },
+                { w: "narasi", m: "Rangkaian teks deskripsi cerita kronologi plot kronologis." },
+                { w: "objektif", m: "Penilaian jujur adil berdasar data murni lapangan." },
+                { w: "pragmatis", m: "Pola pikir mengutamakan hasil guna praktis instan." },
+                { w: "reklamasi", m: "Perluasan pemulihan daratan pesisir pantai rawa industri." },
+                { w: "sinkronisasi", m: "Penyelarasan waktu proses data bersamaan serentak terpadu." },
+                { w: "toleransi", m: "Sikap tenggang rasa menghargai keberagaman adat agama." },
+                { w: "urgensi", m: "Tingkat kepentingan mendesak mutlak harus segera diatasi." },
+                { w: "vitalitas", m: "Kemampuan daya tahan energi hidup kebugaran prima." },
+                { w: "wacana", m: "Komunikasi verbal pembahasan wacana ide literasi sosial." },
+                { w: "xenofobia", m: "Ketakutan kebencian ekstrem orang asing budaya luar." },
+                { w: "yudisial", m: "Institusi penegak hukum kekuasaan kehakiman peradilan persidangan." },
+                { w: "zona", m: "Pembagian wilayah berbatasan regulasi tata ruang spasial." },
+                { w: "afiliasi", m: "Hubungan keanggotaan ikatan kerja organisasi korporasi bisnis." },
+                { w: "asimilasi", m: "Peleburan dua budaya berbeda melahirkan kultur baru." },
+                { w: "boikot", m: "Gerakan penolakan konsumsi kerja sama perlawanan komersial." },
+                { w: "degradasi", m: "Kemerosotan mutu moral penurunan kualitas nilai lingkungan." },
+                { w: "ekspansi", m: "Perluasan jaringan bisnis wilayah teritorial kekuasaan politik." },
+                { w: "fenomena", m: "Kejadian fakta empiris unik menarik perhatian publik." },
+                { w: "generik", m: "Bersifat umum identitas umum non merek khusus dagang." },
+                { w: "hipotesis", m: "Kesimpulan awal praduga ilmiah wajib diuji laboratorium." },
+                { w: "indikator", m: "Alat parameter pengukur tingkat capaian target kerja." },
+                { w: "kapitalisme", m: "Paham ekonomi penguasaan modal swasta pasar bebas." },
+                { w: "legalitas", m: "Status keabsahan formal payung hukum sertifikasi dokumen." },
+                { w: "migrasi", m: "Perpindahan habitat organisme penduduk antar wilayah negara." },
+                { w: "nominal", m: "Nilai kuantitas angka moneter tercatat formal tertulis." },
+                { w: "optimasi", m: "Langkah memaksimalkan potensi hasil efisiensi sistem kinerja." },
+                { w: "persepsi", m: "Sudut pandang tanggapan penafsiran individu stimulus luar." },
+                { w: "kualitatif", m: "Analisis riset berdasar mutu deskriptif non numerik." },
+                { w: "revolusi", m: "Perubahan fundamental kilat sistem tatanan sosial politik." },
+                { w: "stagnasi", m: "Kemacetan total pemberhentian arus perkembangan laju ekonomi." },
+                { w: "tipologi", m: "Ilmu klasifikasi tipe karakteristik kesamaan jenis kelompok." },
+                { w: "unifikasi", m: "Penyatuan integrasi beberapa bagian terpisah wadah tunggal." },
+                { w: "verifikasi", m: "Pengecekan konfirmasi kebenaran laporan audit berkas berkala." },
+                { w: "yuridis", m: "Aspek landasan ketentuan berdasar hukum positif berlaku." },
+                { w: "asimetris", m: "Ketidakseimbangan proporsi bentuk kedua belah sisi bidang." },
+                { w: "komoditas", m: "Barang ekspor mentah pasar bursa perdagangan global." },
+                { w: "distorsi", m: "Penyimpangan pemutarbalikan informasi makna dari fakta asli." },
+                { w: "efisiensi", m: "Ketepatan menghemat alokasi biaya tenaga waktu produksi." },
+                { w: "fragmentasi", m: "Proses pemecahan struktur utuh kepingan kecil terpisah." },
+                { w: "hegemoni", m: "Dominasi kepemimpinan pengaruh kuat atas kelompok lemah." },
+                { w: "integritas", m: "Kejujuran komitmen moral selaras tindakan prinsip batin." },
+                { w: "karakteristik", m: "Sifat kekhasan membedakan entitas unik objek tertentu." },
+                { w: "kolegial", m: "Hubungan kemitraan sejawat profesi penuh asas kekeluargaan." },
+                { w: "liberal", m: "Pola pikir menjunjung kebebasan individu penolak kekangan." },
+                { w: "monopoli", m: "Penguasaan tunggal komersial penentu harga pasar mutlak." },
+                { w: "negosiasi", m: "Proses tawar diplomatik mencari mufakat titik tengah." },
+                { w: "ortodoks", m: "Aliran pandangan kuno kaku tradisional patuh dogma." },
+                { w: "potensial", m: "Memiliki kapasitas bakat terpendam prospek cerah berkembang." },
+                { w: "rasional", m: "Berlandaskan argumen nalar akal sehat logis matematis." },
+                { w: "spekulasi", m: "Perkiraan untung peruntungan berisiko finansial minim bukti." },
+                { w: "urbanisasi", m: "Perpindahan masif warga pedesaan mengadu nasib kota." },
+                { w: "valid", m: "Derajat kesahihan data terbukti sahih bebas eror." },
+                { w: "asumsi", m: "Praduga awal premis dasar tanpa bukti absolut." },
+                { w: "domestik", m: "Lingkup wilayah internal negeri urusan rumah tangga." },
+                { w: "ekosistem", m: "Hubungan timbal balik komunitas hayati lingkungan abiotik." },
+                { w: "formil", m: "Sesuai tata cara protokoler resmi aturan institusi." },
+                { w: "independen", m: "Sifat mandiri merdeka bebas intervensi pihak asing." },
+                { w: "kontemporer", m: "Seni karya tren masa kini modern kekinian se zaman." },
+                { w: "legitimasi", m: "Pengakuan pengesahan mandat kekuasaan dari hukum rakyat." },
+                { w: "motivasi", m: "Energi internal pemantik gairah meraih target impian." },
+                { w: "objek", m: "Sasaran amatan pembicaraan tindakan benda fisik formal." },
+                { w: "prosedur", m: "SOP urutan instruksi wajib dikerjakan berurutan aman." },
+                { w: "relevan", m: "Keterkaitan erat nyambung serasi dengan pokok persoalan." },
+                { w: "sentral", m: "Kedudukan poros utama pusat kendali operasional penting." },
+                { w: "teoritis", m: "Kajian berdasar spekulasi asas hukum makro akademik." }
+            ],
+            hell: [
+                { w: "adigang", m: "Sifat buruk membanggakan kekuatan fisik kekuasaan absolut." },
+                { w: "adicipta", m: "Karya seni adi luhung puncak terbesar mahakarya masterpiece." },
+                { w: "amerta", m: "Kondisi abadi tidak mati kekal selamanya khayangan." },
+                { w: "anitya", m: "Karakter kefanaan duniawi tidak kekal sementara rusak." },
+                { w: "asmaraloka", m: "Dimensi alam cinta kasih kebahagiaan sejati asmara." },
+                { w: "baskara", m: "Sebutan puitis surya matahari penerang siang hari." },
+                { w: "bena", m: "Gelombang ombak besar air laut pasang mendesing." },
+                { w: "bestari", m: "Sosok luas budi pekerti berwawasan luas terpelajar." },
+                { w: "candala", m: "Rasa merasa hina rendah diri nista terpinggirkan." },
+                { w: "dahayu", m: "Paras wajah cantik jelita molek rupawan anggun." },
+                { w: "dayita", m: "Panggilan belahan jiwa terkasih jantung hati wanita." },
+                { w: "dirgantara", m: "Ruang angkasa luas membentang atmosfer tinggi awan." },
+                { w: "elipsis", m: "Tanda baca kluster tiga titik jeda bicara." },
+                { w: "endemi", m: "Wabah infeksi lokal menetap geografis wilayah khusus." },
+                { w: "episteme", m: "Kerangka batasan filsafat ilmu pengetahuan struktur kognitif." },
+                { w: "fana", m: "Karakteristik alam semesta hancur tidak kekal ilusi." },
+                { w: "gajih", m: "Gumpalan jaringan lemak padat melekat daging hewan." },
+                { w: "gandewa", m: "Busur senjata panah sakti pusaka ksatria pewayangan." },
+                { w: "gita", m: "Kidungan nyanyian lagu pujian kidung spiritual suci." },
+                { w: "hafif", m: "Bobot timbangan sangat ringan sedikit kadar beban." },
+                { w: "hartal", m: "Aksi protes pemogokan buruh totalitas massal nasional." },
+                { w: "harsa", m: "Luapan rasa riang gembira kebahagiaan suka cita." },
+                { w: "indurasmi", m: "Pancaran rembulan lembut temaram keheningan malam hari." },
+                { w: "isbat", m: "Ketetapan formal penentuan kalender sidang keagamaan resmi." },
+                { w: "jatmika", m: "Keluhuran budi tata krama sopan santun tradisi." },
+                { w: "jumantara", m: "Langit cakrawala biru awan melayang bebas angkasa." },
+                { w: "kadensa", m: "Harmoni progresi melodi penutup bait frasa musik." },
+                { w: "kamajaya", m: "Personifikasi dewa cinta asmara ketampanan sejati mistis." },
+                { w: "kanaka", m: "Sebutan sastra logam mulia emas berkilauan murni." },
+                { w: "klandestin", m: "Operasi rahasia spionase bawah tanah senyap ilegal." },
+                { w: "leksikon", m: "Perbendaharaan istilah kamus kosakata linguistik bahasa tutur." },
+                { w: "loka", m: "Tempat jagat dimensi wilayah hunian semesta makluk." },
+                { w: "mahardika", m: "Kebijaksanaan luhur lepas ikatan nafsu pandai merdeka." },
+                { w: "mangkus", m: "Sifat berdaya guna tinggi efektif manjur mujarab." },
+                { w: "meraki", m: "Mengerjakan mahakarya seni penuh keikhlasan cinta batin." },
+                { w: "nayanika", m: "Sorot pandang mata indah memikat berdaya pikat." },
+                { w: "nirmala", m: "Kondisi suci bersih tanpa noda cacat cela." },
+                { w: "niscala", m: "Ketetapan kokoh teguh tidak bergeser diam statis." },
+                { w: "oder", m: "Aliran arus riam deras sungai kecil perbukitan." },
+                { w: "pancaroba", m: "Masa transisi cuaca fluktuatif pergantian musim ekstrem." },
+                { w: "paripurna", m: "Kesempurnaan puncak penyelesaian tugas agenda lengkap utuh." },
+                { w: "pitarah", m: "Silsilah keturunan kakek nenek moyang leluhur purba." },
+                { w: "radikal", m: "Pemikiran mengakar mendalam sampai substansi terdalam ilmu." },
+                { w: "renjana", m: "Gairah rindu bergejolak kalbu cinta kasih membara." },
+                { w: "sabana", m: "Ekologi padang rumput tropis diselingi pohon semak." },
+                { w: "sadar", m: "Bagian dada potongan kain busana keraton atas." },
+                { w: "sangkil", m: "Pola kerja efisien berdaya guna pas sasaran." },
+                { w: "swakarya", m: "Produksi mandiri barang kerajinan buatan tangan sendiri." },
+                { w: "tinarbuka", m: "Keterbukaan mata hati tercerahkan kebenaran sejati religi." },
+                { w: "undagi", m: "Arsitek master tukang pahat ahli bangunan candi." },
+                { w: "vandal", m: "Pelaku kejahatan perusakan fasilitas umum keindahan kota." },
+                { w: "wasiat", m: "Amanah pesan terakhir harta waris sebelum ajal." },
+                { w: "wiracarita", m: "Kisah epik pahlawan agung legenda pertempuran kolosal." },
+                { w: "xenomania", m: "Kegilaan obsesi berlebih memuja kultur kosmetik asing." },
+                { w: "yuda", m: "Istilah klasik ajang medan peperangan kontak senjata." },
+                { w: "zaitun", m: "Tanaman obat berkah buah minyak herba mediterania." },
+                { w: "abatoar", m: "Kompleks industri rumah jagal pemotongan ternak massal." },
+                { w: "buraq", m: "Makluk mitologi gaib sayap kilat tunggangan nabi." },
+                { w: "cekal", m: "Regulasi hukum pencegahan penangkalan berpergian luar negeri." },
+                { w: "dedalu", m: "Gulma benalu tanaman pengisap nutrisi inang pohon." },
+                { w: "ekshibisi", m: "Gelar pameran galeri seni laga persahabatan nonkompetisi." },
+                { w: "faset", m: "Aspek potongan bidang miring kristal intan berlian." },
+                { w: "gandaria", m: "Spesies buah tropis asam bulat warna oren." },
+                { w: "harakah", m: "Pergerakan perjuangan dakwah kultural organisasi sosial keagamaan." },
+                { w: "ikhtisar", m: "Intisari konseptual rangkuman bab karangan ilmiah panjang." },
+                { w: "jerau", m: "Semburat corak warna merah tua pekat merona." },
+                { w: "kelasa", m: "Tumpukan daging lemak punuk punggung mamalia unta." },
+                { w: "lazuardi", m: "Warna khas biru cerah langit siang tak berawan." },
+                { w: "mastaba", m: "Struktur kubur batu kuno mesir pra piramida." },
+                { w: "nadir", m: "Titik koordinat terendah jurang kemerosotan nasib manusia." },
+                { w: "ordinat", m: "Komponen sumbu tegak y pemetaan kartesius matematika." },
+                { w: "pakem", m: "Konvensi standar baku pementasan seni tradisi pakem." },
+                { w: "qari", m: "Lelaki pelantun merdu tilawah kitab suci agama." },
+                { w: "reduksionis", m: "Cara pandang menyederhanakan realitas kompleks cacat nalar." },
+                { w: "seloka", m: "Sastra melayu berbait pantun perumpamaan jenaka sindiran." },
+                { w: "tabula", m: "Lembaran batu tulis loh prasasti maklumat kuno." },
+                { w: "udayana", m: "Taman asri peristirahatan keluarga raja istana kuno." },
+                { w: "vulkanis", m: "Aktivitas perut bumi jalur magma erupsi gunung." },
+                { w: "wreda", m: "Golongan usia lanjut sesepuh veteran kaya pengalaman." },
+                { w: "yatim", m: "Anak kehilangan perlindungan ayah kandung wafat medis." },
+                { w: "zenith", m: "Garis tegak langit imajiner tepat kepala pengamat." },
+                { w: "alkimia", m: "Prototipe sains kuno peramu obat abadi emas." },
+                { w: "bahtera", m: "Kapal kayu kokoh arungi samudra amukan badai." },
+                { w: "caraka", m: "Kurir diplomatik duta pembawa pesan rahasia raja." },
+                { w: "dendrologi", m: "Spesialisasi biologi taksonomi pohon berkayu hutan rimba." },
+                { w: "epigraf", m: "Pakar pembaca tulisan simbol prasasti peradaban purba." },
+                { w: "fauna", m: "Khazanah totalitas spesies satwa dunia binatang lokal." },
+                { w: "giras", m: "Kain serat rami tenun kasar pembungkus karung." },
+                { w: "haiku", m: "Puisi minimalis orisinal jepang tiga baris alam." },
+                { w: "insinuasi", m: "Tuduhan terselubung fitnah sindiran tersirat jahat publik." },
+                { w: "janardana", m: "Dewa agung penolong pelindung kesejahteraan umat bumi." },
+                { w: "khalayak", m: "Massa publik komunitas warga penonton umum ramai." },
+                { w: "logofilia", m: "Kecenderungan psikologis mencintai keindahan kata diksi puitis." },
+                { w: "mandalika", m: "Gelar adat bangsawan adipati gubernur wilayah pesisir." },
+                { w: "nirwana", m: "Puncak kelepasan batin kedamaian surgawi absolut mistis." },
+                { w: "oksidentalis", m: "Akademisi pengkaji kebudayaan sejarah bangsa barat dunia." },
+                { w: "purbasasana", m: "Kitab undang hukum piagam tatanan negara leluhur." },
+                { w: "qasar", m: "Dispensasi memendekkan jumlah rakaat ibadah perjalanan jauh." },
+                { w: "rapsodi", m: "Komposisi musik instrumental ekspresi emosi luapan bebas." },
+                { w: "semandasa", m: "Satuan hitungan bilangan jawa kuno kelipatan sepuluh." },
+                { w: "tirta", m: "Mata air berkah ritual pensucian diri kuil." }
+            ]
+        };
+
+        let activeLevel = 'normal';
+        let wordTarget = '';
+        let hintTarget = '';
+        let characterGuesses = [];
+        let playerLives = 6;
+        let cumulativeScore = 0;
+        let unlockedWordsRegistry = {}; 
+
+        const gameCanvas = document.getElementById("hangmanCanvas");
+        const canvasCtx = gameCanvas.getContext("2d");
+
+        // RENDERING SKETSA HANGMAN MINIMALIS ABU-ABU TUA
+        function refreshHangmanIllustration(lives) {
+            canvasCtx.clearRect(0, 0, gameCanvas.width, gameCanvas.height);
+            canvasCtx.strokeStyle = "#858f99";
+            canvasCtx.lineWidth = 3;
+
+            // Pondasi tiang gantung
+            canvasCtx.beginPath(); canvasCtx.moveTo(25, 145); canvasCtx.lineTo(115, 145); canvasCtx.stroke();
+            canvasCtx.beginPath(); canvasCtx.moveTo(55, 145); canvasCtx.lineTo(55, 25); canvasCtx.stroke();
+            canvasCtx.beginPath(); canvasCtx.moveTo(55, 25); canvasCtx.lineTo(135, 25); canvasCtx.stroke();
+            canvasCtx.beginPath(); canvasCtx.moveTo(135, 25); canvasCtx.lineTo(135, 45); canvasCtx.stroke();
+
+            canvasCtx.lineWidth = 2;
+            canvasCtx.strokeStyle = "#cf222e"; // Tali/Orang indikator merah jika salah
+
+            if (lives <= 5) { canvasCtx.beginPath(); canvasCtx.arc(135, 55, 10, 0, Math.PI * 2); canvasCtx.stroke(); }
+            if (lives <= 4) { canvasCtx.beginPath(); canvasCtx.moveTo(135, 65); canvasCtx.lineTo(135, 100); canvasCtx.stroke(); }
+            if (lives <= 3) { canvasCtx.beginPath(); canvasCtx.moveTo(135, 75); canvasCtx.lineTo(115, 88); canvasCtx.stroke(); }
+            if (lives <= 2) { canvasCtx.beginPath(); canvasCtx.moveTo(135, 75); canvasCtx.lineTo(155, 88); canvasCtx.stroke(); }
+            if (lives <= 1) { canvasCtx.beginPath(); canvasCtx.moveTo(135, 100); canvasCtx.lineTo(118, 125); canvasCtx.stroke(); }
+            if (lives <= 0) { canvasCtx.beginPath(); canvasCtx.moveTo(135, 100); canvasCtx.lineTo(152, 125); canvasCtx.stroke(); }
+        }
+
+        function changeLevelMode(targetLevel) {
+            activeLevel = targetLevel;
+            document.getElementById("mode-normal").className = "btn-mode";
+            document.getElementById("mode-hard").className = "btn-mode";
+            document.getElementById("mode-hell").className = "btn-mode";
+
+            if (targetLevel === 'normal') document.getElementById("mode-normal").classList.add("active-normal");
+            if (targetLevel === 'hard') document.getElementById("mode-hard").classList.add("active-hard");
+            if (targetLevel === 'hell') document.getElementById("mode-hell").classList.add("active-hell");
+
+            initiateNewRound();
+        }
+
+        function initiateNewRound() {
+            document.getElementById("sessionEndOverlay").style.display = "none";
+            playerLives = 6;
+            characterGuesses = [];
+
+            document.getElementById("lifeIndicator").innerText = playerLives;
+            document.getElementById("scoreIndicator").innerText = cumulativeScore;
+
+            const wordPool = MASTER_DICTIONARY[activeLevel];
+            const randomIndex = Math.floor(Math.random() * wordPool.length);
+
+            wordTarget = wordPool[randomIndex].w.toLowerCase();
+            hintTarget = wordPool[randomIndex].m;
+
+            drawLetterSlots();
+            buildVirtualKeyboard();
+            refreshHangmanIllustration(playerLives);
+
+            document.getElementById("defBox").innerHTML = `<b>Definisi KBBI:</b> <br>${hintTarget}`;
+            syncDiscoveryStats();
+        }
+
+        function drawLetterSlots() {
+            const wrapper = document.getElementById("wordStripContainer");
+            wrapper.innerHTML = "";
+            for(let i=0; i < wordTarget.length; i++) {
+                const char = wordTarget[i];
+                const box = document.createElement("div");
+                box.className = "letter-box";
+                if(characterGuesses.includes(char)) {
+                    box.innerText = char;
+                    box.classList.add("found");
+                }
+                wrapper.appendChild(box);
+            }
+        }
+
+        function buildVirtualKeyboard() {
+            const kbWrapper = document.getElementById("keyboardBox");
+            kbWrapper.innerHTML = "";
+            const alpha = "abcdefghijklmnopqrstuvwxyz";
+            for(let i=0; i<alpha.length; i++) {
+                const key = alpha[i];
+                const btn = document.createElement("button");
+                btn.className = "btn-letter";
+                btn.innerText = key;
+                btn.id = "kbd-" + key;
+                btn.onclick = () => evaluateLetterInput(key);
+                kbWrapper.appendChild(btn);
+            }
+        }
+
+        function evaluateLetterInput(letter) {
+            if (characterGuesses.includes(letter) || playerLives <= 0) return;
+
+            characterGuesses.push(letter);
+            const buttonElement = document.getElementById("kbd-" + letter);
+            if(buttonElement) buttonElement.disabled = true;
+
+            if (wordTarget.includes(letter)) {
+                if(buttonElement) buttonElement.classList.add("hit");
+                drawLetterSlots();
+                verifyVictory();
+            } else {
+                if(buttonElement) buttonElement.classList.add("miss");
+                playerLives--;
+                document.getElementById("lifeIndicator").innerText = playerLives;
+                refreshHangmanIllustration(playerLives);
+                verifyDefeat();
+            }
+        }
+
+        window.addEventListener("keydown", (event) => {
+            if (document.getElementById("sessionEndOverlay").style.display !== "none") return;
+            if (document.getElementById("fullscreenIndexOverlay").style.display !== "none") return;
+            const keyLower = event.key.toLowerCase();
+            if (keyLower >= 'a' && keyLower <= 'z') {
+                const buttonElement = document.getElementById("kbd-" + keyLower);
+                if (buttonElement && !buttonElement.disabled) {
+                    evaluateLetterInput(keyLower);
+                }
+            }
+        });
+
+        function verifyVictory() {
+            let winStatus = true;
+            for(let i=0; i<wordTarget.length; i++) {
+                if(!characterGuesses.includes(wordTarget[i])) { winStatus = false; break; }
+            }
+            if(winStatus) {
+                cumulativeScore += (activeLevel === 'hell' ? 30 : (activeLevel === 'hard' ? 20 : 10));
+                unlockedWordsRegistry[wordTarget] = { w: wordTarget, m: hintTarget, category: activeLevel };
+                displayEndScreen(true);
+            }
+        }
+
+        function verifyDefeat() {
+            if(playerLives <= 0) displayEndScreen(false);
+        }
+
+        function displayEndScreen(isWin) {
+            const modal = document.getElementById("sessionEndOverlay");
+            const heading = document.getElementById("overlayStatusTitle");
+            const textReveal = document.getElementById("revealWordSpan");
+
+            modal.style.display = "flex";
+            textReveal.innerText = wordTarget;
+
+            if(isWin) {
+                heading.innerText = "KAMU MENANG! 🎉";
+                heading.className = "result-msg win";
+            } else {
+                heading.innerText = "KAMU KALAH! ☠️";
+                heading.className = "result-msg lose";
+            }
+            syncDiscoveryStats();
+        }
+
+        function syncDiscoveryStats() {
+            const listWrapper = document.getElementById("recentDiscoveryList");
+            const badge = document.getElementById("discoveryBadge");
+            const totalUnlocked = Object.keys(unlockedWordsRegistry);
+
+            badge.innerText = `${totalUnlocked.length} / 300`;
+
+            if(totalUnlocked.length === 0) {
+                listWrapper.innerHTML = `<div style="text-align:center; color:#afb8c1; font-size:12px; margin-top:30px; font-style:italic;">Belum ada kata terbongkar.</div>`;
+                return;
+            }
+
+            listWrapper.innerHTML = "";
+            for(let i = totalUnlocked.length - 1; i >= 0; i--) {
+                const item = unlockedWordsRegistry[totalUnlocked[i]];
+                const card = document.createElement("div");
+                card.className = "recent-card";
+                card.innerHTML = `<div class="word-txt">✅ ${item.w}</div><div class="def-txt">${item.m}</div>`;
+                listWrapper.appendChild(card);
+            }
+        }
+
+        // CONTROL VIEW OVERLAY INDEX PUTIH BERSIH
+        function showFullscreenOverlayIndex() {
+            document.getElementById("fullscreenIndexOverlay").style.display = "flex";
+            loadGridCategory('normal');
+        }
+
+        function hideFullscreenOverlayIndex() {
+            document.getElementById("fullscreenIndexOverlay").style.display = "none";
+        }
+
+        function loadGridCategory(cat) {
+            document.getElementById("tab-normal").className = "btn-tab";
+            document.getElementById("tab-hard").className = "btn-tab";
+            document.getElementById("tab-hell").className = "btn-tab";
+            document.getElementById("tab-" + cat).classList.add("active");
+
+            const gridContainer = document.getElementById("indexGridContainer");
+            gridContainer.innerHTML = "";
+
+            const targetWordsList = MASTER_DICTIONARY[cat];
+
+            targetWordsList.forEach((wordObj) => {
+                const card = document.createElement("div");
+                const isOpened = unlockedWordsRegistry[wordObj.w.toLowerCase()] ? true : false;
+
+                if (isOpened) {
+                    card.className = "card-word unlocked";
+                    card.innerHTML = `
+                        <span class="label-title">${wordObj.w} ✅</span>
+                        <span class="label-meaning" title="${wordObj.w}">${wordObj.m}</span>
+                    `;
+                } else {
+                    // JIKA KATA MASIH TERKUNCI (GAYA LIGHT/PUTIH MINIMALIS)
+                    card.className = "card-word locked";
+                    card.innerHTML = `
+                        <span class="label-title">??????</span>
+                        <span class="label-meaning">[ TERKUNCI ]</span>
+                    `;
+                }
+                gridContainer.appendChild(card);
+            });
+        }
+
+        // Jalankan ronde pertama
+        initiateNewRound();
+    </script>
+</body>
+</html>
